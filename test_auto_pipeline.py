@@ -184,6 +184,8 @@ class GuiWorkflowTests(unittest.TestCase):
         self.app.manual_capture_targets = set()
         self.app.manual_stop_event = None
         self.app.inspect_queue = []
+        self.app.inspect_all_active = False
+        self.app.current_inspection_from_all = False
         self.app.session_signals = {}
         self.app.render_signals = Mock()
         self.app.status = SimpleNamespace(set=Mock())
@@ -353,7 +355,7 @@ class GuiWorkflowTests(unittest.TestCase):
         app.baseline = SimpleNamespace(sweeps=0)
         app.identify_capture = lambda target, path, memory, generation: Spectrum.identify_capture(
             app, target, path, memory, generation)
-        app.inspect_target = lambda target: Spectrum.inspect_target(app, target)
+        app.inspect_target = lambda target, **kwargs: Spectrum.inspect_target(app, target, **kwargs)
 
         path = self.root / "captures" / "manual.cs8"
         def fake_capture(*_args, **_kwargs):
@@ -416,15 +418,26 @@ class GuiWorkflowTests(unittest.TestCase):
         from gui import Spectrum
 
         app = SimpleNamespace(
-            inspecting=False, inspect_queue=[], session_signals={433_920_000: -48.0,
+            inspecting=False, inspect_queue=[], inspect_all_active=False, session_signals={433_920_000: -48.0,
                                                                   433_500_000: -35.0},
             status=SimpleNamespace(set=Mock()), stop_event=None,
         )
         app.inspect_target = Mock()
         app.inspect_next = lambda: Spectrum.inspect_next(app)
         Spectrum.inspect_all(app)
-        app.inspect_target.assert_called_once_with(433_500_000)
+        app.inspect_target.assert_called_once_with(433_500_000, from_inspect_all=True)
         self.assertEqual(app.inspect_queue, [433_920_000])
+
+    def test_cancel_inspect_all_clears_remaining_queue(self):
+        from gui import Spectrum
+
+        app = SimpleNamespace(inspect_queue=[433_920_000, 433_500_000],
+                              inspect_all_active=True, current_inspection_from_all=False,
+                              status=SimpleNamespace(set=Mock()), update_inspect=Mock())
+        Spectrum.cancel_inspect_all(app)
+        self.assertEqual(app.inspect_queue, [])
+        self.assertFalse(app.inspect_all_active)
+        app.update_inspect.assert_called_once()
 
 
 if __name__ == "__main__":

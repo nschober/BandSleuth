@@ -39,6 +39,8 @@ class Spectrum(tk.Tk):
         self.pending_capture = None
         self.manual_capture_targets = set()
         self.inspect_queue = []
+        self.inspect_all_active = False
+        self.current_inspection_from_all = False
         self.capture_in_progress = False
         self.manual_stop_event = None
         self.signal_states = {}
@@ -137,6 +139,9 @@ class Spectrum(tk.Tk):
         self.inspect_all_button = ttk.Button(peaks, text="Inspect all signals",
                                              command=self.inspect_all, state="disabled")
         self.inspect_all_button.pack(anchor="w", pady=(4, 0))
+        self.cancel_inspect_all_button = ttk.Button(
+            peaks, text="Cancel Inspect All", command=self.cancel_inspect_all, state="disabled")
+        self.cancel_inspect_all_button.pack(anchor="w", pady=(4, 0))
         self.open_button = ttk.Button(peaks, text="Open Capture", command=self.open_capture,
                                       state="normal")
         self.open_button.pack(anchor="w", pady=(4, 0))
@@ -432,6 +437,8 @@ class Spectrum(tk.Tk):
         self.signal_states.clear()
         self.session_signals.clear()
         self.inspect_queue.clear()
+        self.inspect_all_active = False
+        self.current_inspection_from_all = False
         self.capture_paths.clear()
         self.capture_sidecars.clear()
         self.pending_capture = None
@@ -543,13 +550,14 @@ class Spectrum(tk.Tk):
                 self.signal_states[target] = result.status
                 if target in self.manual_capture_targets:
                     self.manual_capture_targets.discard(target)
+                    self.current_inspection_from_all = False
                     self.inspecting = False
                     self.manual_stop_event = None
                     self.active_target = None
                     if self.stop_event is None:
                         self.run_button.configure(state="normal")
                         self.lock_receivers(False)
-                    if self.inspect_queue:
+                    if self.inspect_queue and self.inspect_all_active:
                         self.after(100, self.inspect_next)
                 self.render_signals()
                 self.draw()
@@ -565,13 +573,14 @@ class Spectrum(tk.Tk):
                 self.status.set(f"Capture failed at {target / 1e6:.3f} MHz: {error}")
                 if target in self.manual_capture_targets:
                     self.manual_capture_targets.discard(target)
+                    self.current_inspection_from_all = False
                     self.inspecting = False
                     self.manual_stop_event = None
                     self.active_target = None
                     if self.stop_event is None:
                         self.run_button.configure(state="normal")
                         self.lock_receivers(False)
-                    if self.inspect_queue:
+                    if self.inspect_queue and self.inspect_all_active:
                         self.after(100, self.inspect_next)
                 self.render_signals()
                 if self.is_sdr_busy_error(error):
@@ -804,6 +813,9 @@ class Spectrum(tk.Tk):
         if hasattr(self, "inspect_all_button"):
             self.inspect_all_button.configure(
                 state="normal" if not self.inspecting and self.session_signals else "disabled")
+        if hasattr(self, "cancel_inspect_all_button"):
+            self.cancel_inspect_all_button.configure(
+                state="normal" if self.inspect_queue or self.current_inspection_from_all else "disabled")
         selection = self.table.selection()
         self.open_button.configure(state="normal" if not self.inspecting else "disabled")
         if executable("rtl_433") is not None:
@@ -863,11 +875,23 @@ class Spectrum(tk.Tk):
             self.status.set("No session signals are available to inspect yet.")
             return
         self.inspect_queue = targets
+        self.inspect_all_active = True
         self.status.set(f"Queued {len(targets)} session signals for inspection.")
         self.inspect_next()
 
+    def cancel_inspect_all(self):
+        """Cancel queued batch work without interrupting a file already recording."""
+        queued = len(self.inspect_queue)
+        self.inspect_queue.clear()
+        self.inspect_all_active = False
+        if self.current_inspection_from_all:
+            self.status.set("Cancelled remaining inspections; the current capture will finish safely.")
+        else:
+            self.status.set(f"Cancelled {queued} queued signal inspection(s).")
+        self.update_inspect()
+
     def inspect_next(self):
-        if self.inspecting or not self.inspect_queue:
+        if self.inspecting or not self.inspect_queue or not self.inspect_all_active:
             return
         # The scan worker creates its release event between captures. Waiting
         # one UI tick avoids queuing a request in the narrow handoff gap.
@@ -875,11 +899,12 @@ class Spectrum(tk.Tk):
             self.after(100, self.inspect_next)
             return
         target = self.inspect_queue.pop(0)
-        self.inspect_target(target)
+        self.inspect_target(target, from_inspect_all=True)
 
-    def inspect_target(self, target):
+    def inspect_target(self, target, from_inspect_all=False):
         if self.inspecting:
             return
+        self.current_inspection_from_all = from_inspect_all
         settings = self.read_settings()
         if settings is None:
             return
