@@ -1,0 +1,3 @@
+# Runtime dependencies imported by BandSleuth. Pins make host installs reproducible.
+numpy==2.4.6
+tomlkit==0.13.3

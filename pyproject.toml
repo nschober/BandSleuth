@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bandsleuth"
+version = "0.1.0"
+description = "Receive-only spectrum survey and local signal inspection"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["numpy==2.4.6", "tomlkit==0.13.3"]
+
+[project.scripts]
+bandsleuth = "bandsleuth:main"
+bandsleuth-doctor = "doctor:main"
+
+[tool.setuptools]
+py-modules = [
+  "bandsleuth", "doctor", "gui", "capture", "scan", "baseline",
+  "baseline_store", "classifier_config", "explain", "inspect_signal",
+  "lab_decoder", "modulation", "settings_dialog", "skins",
+  "external_tools", "iq_acquisition", "spectrum_detection", "capture_identification",
+  "capture_workflow", "sdr_recovery",
+]

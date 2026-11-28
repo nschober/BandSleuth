@@ -1,0 +1,40 @@
+# For educational use only. The user is responsible for complying with all
+# applicable local laws and regulations.
+# List authorized lab frequency ranges as [lower_mhz, upper_mhz].
+# Example syntax only: ranges_mhz = [[100.0, 100.5]]
+ranges_mhz = []
+
+# Display name shown above the local AI's observations.
+ai_name = "BandSleuth"
+
+# Starting folder for CSV recordings. You can choose a different folder when
+# starting a recording. A leading ~ means your home directory.
+# Learned baselines and observation history use the application's state folder.
+recording_folder = "~/BandSleuth"
+
+# Default GUI skin at launch. Options: dark, light, amber, forest, violet.
+skin = "dark"
+
+# Automatically capture rising signals inside authorized lab ranges.
+auto_capture_enabled = true
+# Capture duration in seconds (default 10).
+capture_duration_sec = 10
+# Complex samples per second; available: 2, 4, 8, 10, or 20 Msps.
+capture_sample_rate_hz = 2000000
+# Seconds before the same frequency can trigger another capture.
+capture_cooldown_sec = 60
+# Pause automatic capture when the captures folder exceeds this size in MB.
+max_capture_storage_mb = 2048
+
+[hackrf]
+# Intermediate-frequency (LNA) receive gain in dB. 0–40, in steps of 8.
+lna_gain_db = 16
+# Baseband (VGA) receive gain in dB. 0–62, in steps of 2.
+vga_gain_db = 16
+# Enable the receiver's RF amplifier ahead of the LNA.
+rf_amp = false
+# Supply DC power to a compatible active antenna through the antenna port.
+antenna_power = false
+# Optional serial number of the preferred HackRF receiver. It is set by the
+# system installer when you choose a detected device.
+# device_serial = "0000000000000000"
